@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScamShield AI</title>
+<link rel="icon" href="/static/icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9eef8;--card:#fff;--ink:#132046;--soft:#56618a;--blue:#2846d8;--c:#2846d8}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1533;--card:#18214a;--ink:#eef1ff;--soft:#aab3da;--blue:#5873ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Bricolage Grotesque',system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:32px 20px 60px}
+h1{font-size:clamp(2.2rem,8vw,3.8rem);line-height:1.02;margin:40px 0 12px;font-weight:800;letter-spacing:-.02em}
+p{color:var(--soft)}
+form{display:flex;flex-wrap:wrap;gap:8px;margin:28px 0}
+input{flex:1 1 240px;padding:16px;border:2px solid var(--ink);border-radius:8px;font:inherit;background:var(--card);color:var(--ink)}
+button{padding:16px 24px;border:0;border-radius:8px;background:var(--blue);color:#fff;font:600 1rem inherit;font-family:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #f5a623;outline-offset:2px}
+#result{background:var(--card);border-radius:14px;padding:24px;border-top:10px solid var(--c)}
+#score{font-size:4.5rem;font-weight:800;color:var(--c);line-height:1}
+.bar{height:14px;background:var(--bg);border-radius:9px;overflow:hidden;margin:12px 0}
+#fill{height:100%;background:var(--c);transition:width .6s}
+#link{font-size:1.15rem;word-break:break-all;color:var(--soft)}
+mark{background:var(--c);color:#fff;padding:1px 5px;border-radius:4px;font-weight:600}
+#result a{color:inherit}
+#history button{display:flex;justify-content:space-between;gap:12px;width:100%;background:var(--card);color:var(--ink);margin-bottom:6px;text-align:left;word-break:break-all}
+@media(prefers-reduced-motion:reduce){#fill{transition:none}}
+</style>
+<main>
+<strong><img src="/static/icon.png" alt="" width="28" height="28" style="vertical-align:middle"> ScamShield AI</strong>
+<h1>Check a link before you open it.</h1>
+<p>Paste any URL to see how safe it is and what the risks are.</p>
+<form id="form"><input id="url" aria-label="URL" placeholder="amaz0n-offer.xyz" required><button id="go">Check</button></form>
+<div id="error" role="alert"></div>
+<section id="result" hidden aria-live="polite">
+<div id="score"></div><h2 id="verdict"></h2>
+<div class="bar"><div id="fill"></div></div>
+<p>Look carefully at the real domain (highlighted):</p><div id="link"></div>
+<h3 id="advice"></h3>
+<p><b>Original website:</b> <span id="orig"></span></p>
+<b>Details</b><ul id="checks"></ul>
+<b>Why</b><ul id="reasons"></ul>
+<p id="ai"></p><a id="download" download="ScamShield_report.txt">Download full report</a>
+</section>
+<h3>Recently checked</h3><div id="history"><p>Nothing checked yet.</p></div>
+<p><small id="info">This is an estimate, not a guarantee.</small></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const colors={SAFE:"#12854a",CAUTION:"#b96a00",DANGER:"#cc2b36"};
+const load=()=>{try{return JSON.parse(localStorage.getItem("h"))||[]}catch{return[]}};
+function history_(){const h=load();if(!h.length)return;$("history").replaceChildren(...h.map(u=>{const b=document.createElement("button");b.textContent=u;b.onclick=()=>{$("url").value=u;run(u)};return b}))}
+async function run(u){
+ $("error").textContent="";$("go").textContent="Checking...";
+ try{
+  const res=await fetch("/check",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:u})});
+  const r=await res.json();if(!res.ok)throw Error(r.error);
+  document.documentElement.style.setProperty("--c",colors[r.verdict]);
+  $("result").hidden=false;$("score").textContent=r.safe+"% safe";
+  $("verdict").textContent=`${r.verdict} (risk ${r.danger}%)`;$("fill").style.width=r.safe+"%";
+  const i=r.host.lastIndexOf(r.domain),m=document.createElement("mark");m.textContent=r.domain;
+  $("link").replaceChildren(r.host.slice(0,i),m);
+  $("advice").textContent = "Can you use it? " + r.advice;
+  if (r.original_url) $("orig").replaceChildren(Object.assign(document.createElement("a"), { href: r.original_url, textContent: r.original_url, target: "_blank", rel: "noreferrer" }));
+  else $("orig").textContent = "Not known. We have no verified record for this site.";
+  $("checks").replaceChildren(...r.checks.map(([t, ok]) => Object.assign(document.createElement("li"), { textContent: (ok ? "✅ " : "❌ ") + t })));
+  $("ai").textContent = `AI model risk score: ${r.ai_score}% (final result also uses safety rules)`;
+    const text = ["ScamShield AI report", `Date: ${new Date().toLocaleString()}`, `URL: ${r.url}`,
+      `Safe: ${r.safe}%`, `Danger: ${r.danger}%`, `AI model risk score: ${r.ai_score}%`, `Result: ${r.verdict}`,
+      `Advice: ${r.advice}`, `Original website: ${r.original_url || "Not known"}`, "", "Details:",
+      ...r.checks.map(([t, ok]) => `- ${t}: ${ok ? "Yes" : "No"}`), "", "Why:", ...r.reasons.map(t => "- " + t),
+      "", "This is an estimate, not a guarantee."].join("\n");
+    $("download").href = "data:text/plain;charset=utf-8," + encodeURIComponent(text);
+    $("reasons").replaceChildren(...r.reasons.map(t=>{const l=document.createElement("li");l.textContent=t;return l}));
+  try{localStorage.setItem("h",JSON.stringify([u,...load().filter(x=>x!==u)].slice(0,5)))}catch{}
+  history_();
+ }catch(e){$("result").hidden=true;$("error").textContent=e instanceof TypeError?"Server is off. Run python app.py.":e.message}
+ $("go").textContent="Check";
+}
+$("form").onsubmit=e=>{e.preventDefault();run($("url").value.trim())};
+fetch("/info").then(r=>r.json()).then(d=>$("info").textContent=`Accuracy on demo data: ${d.accuracy}%. This is an estimate, not a guarantee.`);
+history_();
+</script>
+</html>

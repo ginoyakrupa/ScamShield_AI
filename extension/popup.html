@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+body{box-sizing:border-box;width:300px;margin:0;padding:16px;background:#132046;color:#fff;font:14px/1.5 system-ui;word-break:break-word}
+#score{font-size:44px;font-weight:800;line-height:1.1}
+.row{display:flex;justify-content:space-between;background:#ffffff18;border-radius:8px;padding:8px 12px;margin:6px 0}
+#fake{background:#cc2b36;border-radius:8px;padding:10px 12px}
+ul{padding-left:18px;margin:4px 0 10px}
+#advice{font-weight:700;font-size:15px}
+a{color:#a9b8ff}
+</style>
+<strong><img src="icons/48.png" alt="" width="24" height="24" style="vertical-align:middle"> ScamShield AI</strong>
+<p id="status">Checking...</p>
+<div id="result" hidden>
+<div id="score"></div>
+<div class="row">Safe <b id="safe"></b></div>
+<div class="row">Danger (scam risk) <b id="risk"></b></div>
+<div class="row">Result <b id="verdict"></b></div>
+<p id="advice"></p>
+<div id="fake" hidden></div>
+<p><b>Original website:</b> <span id="orig"></span></p>
+<b>Details</b><ul id="checks"></ul>
+<b>Why</b>
+<ul id="reasons"></ul>
+<p id="ai"></p><a id="download" download="ScamShield_report.txt">Download full report</a>
+</div>
+<script src="popup.js"></script>
